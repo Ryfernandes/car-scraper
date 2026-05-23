@@ -1,6 +1,6 @@
 # Carfax Scraper
 
-A small CLI for collecting vehicle details from specific Carfax vehicle links into an aggregated CSV.
+A small CLI for collecting vehicle details from Carfax vehicle links into an aggregated CSV.
 
 ## Usage
 
@@ -14,6 +14,18 @@ Or run interactively and paste the URL when prompted:
 
 ```bash
 python scrape_carfax.py
+```
+
+To scrape multiple vehicle links, add them to `carfax_links.txt`, one URL per line, then run without a URL:
+
+```bash
+python scrape_carfax.py
+```
+
+You can also point at a different links file:
+
+```bash
+python scrape_carfax.py --links-file path/to/carfax_links.txt
 ```
 
 By default, rows are appended to `carfax_cars.csv` in the current directory. Use `--output` to write somewhere else:

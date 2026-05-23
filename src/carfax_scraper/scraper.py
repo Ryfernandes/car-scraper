@@ -59,6 +59,15 @@ def fetch_page(url: str) -> Page:
             body = response.read()
             charset = response.headers.get_content_charset() or "utf-8"
     except urllib.error.HTTPError as exc:
+        charset = exc.headers.get_content_charset() or "utf-8"
+        body = exc.read()
+        page_html = body.decode(charset, errors="replace")
+        if is_bot_protection(page_html) or exc.headers.get("x-datadome"):
+            raise BotProtectionError(
+                f"Carfax returned bot protection while fetching {url} "
+                f"(HTTP {exc.code}). This is not a links-file issue; Carfax is "
+                "refusing the command-line request."
+            ) from exc
         raise ScrapeError(f"HTTP {exc.code} while fetching {url}") from exc
     except urllib.error.URLError as exc:
         raise ScrapeError(f"network error while fetching {url}: {exc.reason}") from exc
@@ -107,6 +116,22 @@ def normalize_link(url: str) -> str:
     return urllib.parse.urlunparse((parsed.scheme, parsed.netloc, clean_path, "", "", ""))
 
 
+def vehicle_links_from_text(text: str) -> list[str]:
+    links = []
+    seen = set()
+    pattern = re.compile(r"https?://(?:www\.)?carfax\.com/vehicle/[A-Za-z0-9]+|/vehicle/[A-Za-z0-9]+")
+    for match in pattern.finditer(text):
+        link = urllib.parse.urljoin("https://www.carfax.com", match.group(0))
+        try:
+            normalized = normalize_link(link)
+        except ScrapeError:
+            continue
+        if normalized not in seen:
+            seen.add(normalized)
+            links.append(normalized)
+    return links
+
+
 def is_bot_protection(page_html: str) -> bool:
     lowered = page_html.lower()
     return any(
@@ -115,6 +140,8 @@ def is_bot_protection(page_html: str) -> bool:
             "captcha-delivery.com",
             "please enable js and disable any ad blocker",
             "datadome",
+            "we detected unusual activity",
+            "automated (bot) activity",
         )
     )
 
